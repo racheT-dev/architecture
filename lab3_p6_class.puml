@@ -1,0 +1,160 @@
+@startuml
+' ЛР3, пункт 6: фильтрация через декоратор из ЛР2.
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+hide circle
+hide empty members
+
+title ЛР3, пункт 6: фильтрация (декоратор из ЛР2)
+
+package "MVC: Model" {
+    class Customer {
+        + inn: str
+        + name: str
+        + address: str
+        + phone: str
+        + contact_person: str
+    }
+    class CustomerShort {
+        + inn: str
+        + name: str
+    }
+    class CustomerRepBase {
+        + get_by_id(inn: str): Customer
+        + get_k_n_short_list(k: int, n: int): List<CustomerShort>
+        + add(customer: Customer): None
+        + replace(inn: str, new_customer: Customer): None
+        + delete(inn: str): None
+        + get_count(): int
+    }
+    class CustomerRepDecorator {
+        # _wrapped: CustomerRepBase
+    }
+    class CustomerRepFileQueryDecorator {
+        + get_k_n_short_list(k: int, n: int, filter_by: dict, sort_by: str, descending: bool): List<CustomerShort>
+        + get_count(filter_by: dict): int
+        # _get_filtered_short_list(k, n, filter_by, sort_by, descending): List<CustomerShort>
+        # _get_filtered_count(filter_by: dict): int
+    }
+    class ObservableCustomerRep {
+        + attach(observer: Observer): None
+        + detach(observer: Observer): None
+        + notify(event: RepositoryEvent): None
+        + add(customer: Customer): None
+        + replace(inn: str, new_customer: Customer): None
+        + delete(inn: str): None
+    }
+    class MainPageModel {
+        - _filter_by: dict
+        + update(event: RepositoryEvent): None
+        + apply_query(filter_by: dict): None
+        + refresh(): None
+        + filter_by: dict
+    }
+    class DetailPageModel {
+        + update(event: RepositoryEvent): None
+        + close(): None
+    }
+}
+
+package "Паттерн Наблюдатель" {
+    class Observer <<interface>> {
+        + update(event: RepositoryEvent): None
+    }
+    class Subject {
+        # _observers: List<Observer>
+        + attach(observer: Observer): None
+        + detach(observer: Observer): None
+        + notify(event: RepositoryEvent): None
+    }
+    class RepositoryEvent <<dataclass>> {
+        + action: str
+        + inn: str
+    }
+}
+
+package "MVC: View" {
+    class HtmlWindow {
+        + render(): str
+        + render_body(): str
+    }
+    class MainWindow {
+        + FIELD_LABELS: dict
+        + render_body(): str
+        - _render_filter(): str
+    }
+    class DetailWindow
+    class NotFoundWindow
+    class CustomerFormWindow
+}
+
+package "MVC: Controller" {
+    class Controller {
+        + handle(request: Request): Response
+    }
+    class MainController {
+        - _model: MainPageModel
+        + handle(request: Request): Response
+    }
+    class DetailController
+    class FormController {
+        + handle(request: Request): Response
+    }
+    class AddFormController
+    class EditFormController
+    class DeleteController
+    class CustomerFormValidation <<utility>> {
+        + {static} collect_customer_errors(values: dict): list
+    }
+}
+
+package "Каркас web (без фреймворка)" {
+    class Request
+    class Response
+    class Router
+    class RequestHandler
+    class Application {
+        + repository: ObservableCustomerRep
+        + main_model: MainPageModel
+        + run(): None
+    }
+}
+
+' --- Связи ---
+CustomerShort o--> Customer : адаптирует
+CustomerRepBase <|-- CustomerRepDecorator
+CustomerRepDecorator <|-- CustomerRepFileQueryDecorator
+CustomerRepDecorator <|-- ObservableCustomerRep
+Subject <|-- ObservableCustomerRep
+Observer <|-- MainPageModel
+Observer <|-- DetailPageModel
+Subject o--> Observer : _observers
+
+ObservableCustomerRep o--> CustomerRepFileQueryDecorator : wrapped
+CustomerRepFileQueryDecorator o--> CustomerRepBase : wrapped
+
+HtmlWindow <|-- MainWindow
+HtmlWindow <|-- DetailWindow
+HtmlWindow <|-- NotFoundWindow
+HtmlWindow <|-- CustomerFormWindow
+Controller <|-- MainController
+Controller <|-- DetailController
+Controller <|-- FormController
+FormController <|-- AddFormController
+FormController <|-- EditFormController
+Controller <|-- DeleteController
+MainController --> MainPageModel : apply_query
+MainController --> MainWindow : создаёт
+
+Router o--> Controller
+RequestHandler --> Router
+Application --> ObservableCustomerRep
+Application --> MainPageModel
+
+note right of MainPageModel
+    refresh() передаёт filter_by в
+    get_k_n_short_list() и get_count()
+    декоратора из ЛР2
+end note
+
+@enduml

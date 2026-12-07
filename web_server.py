@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from customer_rep_base import CustomerRepBase
+from customer_rep_file_decorator import CustomerRepFileQueryDecorator
 from observable_repository import ObservableCustomerRep
 from page_model import MainPageModel
 from web_controller import (
@@ -90,8 +91,11 @@ class Application:
         self.host = host
         self.port = port
 
-        # Модель: репозиторий из ЛР2, обёрнутый в Субъект паттерна Наблюдатель
-        self.repository = ObservableCustomerRep(CustomerRepBase(data_path))
+        # Модель: репозиторий из ЛР2 (фильтрация/сортировка через декоратор),
+        # обёрнутый в Субъект паттерна Наблюдатель
+        self.repository = ObservableCustomerRep(
+            CustomerRepFileQueryDecorator(CustomerRepBase(data_path))
+        )
         self.main_model = MainPageModel(self.repository)
 
         # Контроллеры

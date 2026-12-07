@@ -1,6 +1,7 @@
 """Контроллеры MVC: вся логика обработки запросов."""
 
 from customer import Customer, CustomerValidator
+from customer_query import CUSTOMER_FIELDS
 from observable_repository import ObservableCustomerRep
 from page_model import DetailPageModel, MainPageModel
 from web_http import Request, Response
@@ -48,9 +49,18 @@ class MainController(Controller):
         self._model = model
 
     def handle(self, request: Request) -> Response:
+        filter_field = request.query_value("filter_field")
+        filter_value = request.query_value("filter_value")
+        filter_by = (
+            {filter_field: filter_value}
+            if filter_field in CUSTOMER_FIELDS and filter_value
+            else {}
+        )
+        self._model.apply_query(filter_by)
         view = MainWindow(
             short_list=self._model.short_list,
             total=self._model.total,
+            filter_by=self._model.filter_by,
         )
         return Response.html(view.render())
 

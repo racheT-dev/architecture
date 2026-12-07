@@ -43,9 +43,39 @@ class MainWindow(HtmlWindow):
 
     title = "Покупатели"
 
-    def __init__(self, short_list: List[CustomerShort], total: int):
+    FIELD_LABELS = {
+        "inn": "ИНН",
+        "name": "Наименование",
+        "address": "Адрес",
+        "phone": "Телефон",
+        "contact_person": "Контактное лицо",
+    }
+
+    def __init__(
+        self, short_list: List[CustomerShort], total: int, filter_by: dict = None
+    ):
         self._short_list = short_list
         self._total = total
+        self._filter_by = filter_by or {}
+
+    def _render_filter(self) -> str:
+        """Форма фильтрации (пункт 6)."""
+        current_field, current_value = next(iter(self._filter_by.items()), ("", ""))
+        options = "".join(
+            f'<option value="{field}"'
+            f'{" selected" if field == current_field else ""}>'
+            f"{label}</option>"
+            for field, label in self.FIELD_LABELS.items()
+        )
+        return (
+            '    <form method="get" action="/">\n'
+            f"        <select name=\"filter_field\">{options}</select>\n"
+            '        <input type="text" name="filter_value" '
+            f'value="{html.escape(current_value)}" placeholder="точное значение">\n'
+            '        <button type="submit">Фильтровать</button>\n'
+            '        <a href="/">Сбросить</a>\n'
+            "    </form>"
+        )
 
     def render_body(self) -> str:
         rows = "\n".join(
@@ -67,6 +97,7 @@ class MainWindow(HtmlWindow):
             rows = '        <tr><td colspan="3">Записей нет</td></tr>'
         return (
             "    <h1>Покупатели</h1>\n"
+            f"{self._render_filter()}\n"
             f"    <p>Всего записей: {self._total}</p>\n"
             '    <p><a href="/add">+ Добавить покупателя</a></p>\n'
             "    <table>\n"

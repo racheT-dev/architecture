@@ -84,6 +84,8 @@ class CustomerRepDecorator(CustomerRepBase):
         return self._get_filtered_count(filter_by)
 
     # --- Точки расширения для конкретных декораторов ---
+    # По умолчанию декоратор прозрачен: параметры запроса уходят
+    # вложенному репозиторию (декораторы можно наслаивать друг на друга).
 
     def _get_filtered_short_list(
         self,
@@ -93,7 +95,9 @@ class CustomerRepDecorator(CustomerRepBase):
         sort_by: Optional[str],
         descending: bool,
     ) -> List[CustomerShort]:
-        raise NotImplementedError
+        return self._wrapped.get_k_n_short_list(
+            k, n, filter_by=filter_by, sort_by=sort_by, descending=descending
+        )
 
     def _get_filtered_count(self, filter_by: Optional[dict]) -> int:
-        raise NotImplementedError
+        return self._wrapped.get_count(filter_by=filter_by)

@@ -20,6 +20,7 @@ class MainPageModel(Observer):
         self._short_list: List[CustomerShort] = []
         self._total = 0
         self._version = 0
+        self._filter_by = {}
         self._repository.attach(self)
         self.refresh()
 
@@ -27,10 +28,18 @@ class MainPageModel(Observer):
         """Реакция на изменение данных в репозитории."""
         self.refresh()
 
+    def apply_query(self, filter_by: Optional[dict] = None) -> None:
+        """Применить фильтр и перечитать данные (пункт 6)."""
+        self._filter_by = filter_by or {}
+        self.refresh()
+
     def refresh(self) -> None:
-        """Перечитать данные из репозитория."""
-        self._short_list = self._repository.get_k_n_short_list(self._page_size, 0)
-        self._total = self._repository.get_count()
+        """Перечитать данные из репозитория с учётом фильтра."""
+        query = self._filter_by or None
+        self._short_list = self._repository.get_k_n_short_list(
+            self._page_size, 0, filter_by=query
+        )
+        self._total = self._repository.get_count(filter_by=query)
         self._version += 1
 
     @property
@@ -40,6 +49,10 @@ class MainPageModel(Observer):
     @property
     def total(self) -> int:
         return self._total
+
+    @property
+    def filter_by(self) -> dict:
+        return self._filter_by
 
     @property
     def version(self) -> int:
