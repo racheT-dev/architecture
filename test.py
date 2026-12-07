@@ -1,30 +1,51 @@
+import os
+
 from customer import Customer
-from customer_short import CustomerShort
+from customer_rep_base import CustomerRepBase
+from customer_rep_file_decorator import CustomerRepFileQueryDecorator
 
-print("--- 1. Создание из JSON-строки ---")
-json_data = '{"inn": "7707083893", "name": "ООО Ромашка", "address": "г. Москва, ул. Ленина 1", "phone": "+7 (999) 123-45-67", "contact_person": "Иванов И.И."}'
-c1 = Customer(json_data)  # Фабрика сама поймет, что это JSON
-print(c1.to_short_string())
+# Тестовые данные
+data = {"inn": "7707083893", "name": "ООО Тест", "address": "Москва", "phone": "+79990000000", "contact_person": "Иван"}
 
-print("\n--- 2. Создание из CSV-строки ---")
-csv_data = "7707083894, ЗАО Вектор, г. СПб Невский 1, +78121112233, Сидоров С.С."
-c2 = Customer(csv_data)  # Фабрика сама поймет, что это CSV
-print(c2.to_short_string())
+print("--- 1. Работа с JSON через единый класс ---")
+repo = CustomerRepBase("test.json")
+c1 = Customer(data)
+repo.add(c1)
+print(f"✅ Добавлено в JSON: {c1.name}. Всего: {repo.get_count()}")
 
-print("\n--- 3. Создание из строки с разделителем '|' ---")
-str_data = "7707083895|ИП Сидоров|г. Екатеринбург, ул. Мира 5|+73431112233|Сидоров А.В."
-c3 = Customer(str_data)  # Фабрика сама поймет, что это строка
-print(c3.to_short_string())
+print("\n--- 2. Конвертация JSON -> YAML в одну строку ---")
+# Просто передаем желаемый формат и путь в save_all!
+repo.save_all(target_format="yaml", target_filepath="test.yaml")
+print("✅ Данные успешно сконвертированы и сохранены в YAML")
 
-print("\n--- 4. Проверка валидации (плохой ИНН) ---")
+print("\n--- 3. Проверка YAML ---")
+repo_yaml = CustomerRepBase("test.yaml")
+print(f"✅ Прочитано из YAML: {repo_yaml.get_count()} записей. Первая: {repo_yaml._customers[0].name}")
+
+print("\n--- 4. Декоратор файлового репозитория: фильтр и сортировка (п. 8**) ---")
+file_repo = CustomerRepFileQueryDecorator(CustomerRepBase("test.json"))
+print(f"Всего записей: {file_repo.get_count()}")
+print(f"С фильтром по адресу 'Москва': {file_repo.get_count(filter_by={'address': 'Москва'})}")
+print("Страница: фильтр по адресу, сортировка по name (по убыванию):")
+for short in file_repo.get_k_n_short_list(
+    k=5, n=0, filter_by={"address": "Москва"}, sort_by="name", descending=True
+):
+    print(f"  {short}")
+
+print("\n--- 5. Декоратор репозитория БД: фильтр и сортировка (п. 7*) ---")
 try:
-    bad_c = Customer(
-        '{"inn": "123", "name": "Тест", "address": "ул. 1", "phone": "+79991234567", "contact_person": "Иван"}'
-    )
-except ValueError as e:
-    print(f"✅ Ошибка поймана: {e}")
+    from customer_rep_db_adapter import CustomerRepDbAdapter
+    from customer_rep_db_decorator import CustomerRepDbQueryDecorator
+except ImportError:
+    print("⚠️ psycopg2 не установлен - демонстрация работы с БД пропущена")
+else:
+    db_repo = CustomerRepDbQueryDecorator(CustomerRepDbAdapter())
+    print(f"Всего записей в БД: {db_repo.get_count()}")
+    print(f"С фильтром по адресу 'Москва': {db_repo.get_count(filter_by={'address': 'Москва'})}")
+    print("Первые 5 записей, сортировка по name:")
+    for short in db_repo.get_k_n_short_list(k=5, n=0, sort_by="name"):
+        print(f"  {short}")
 
-print("\n--- 5. Краткая версия (Адаптер) ---")
-short = CustomerShort(c1)
-print("Вывод:", short)
-print("Делегирование ИНН:", short.inn)
+# Уборка тестовых файлов
+# for f in ["test.json", "test.yaml"]:
+#     if os.path.exists(f): os.remove(f)
