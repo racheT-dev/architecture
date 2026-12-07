@@ -1,0 +1,213 @@
+@startuml
+' ЛР3, пункт 1: открытие приложения, главное окно и окно деталей через Наблюдателя.
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+hide circle
+hide empty members
+
+title ЛР3, пункт 1: главное окно и окно деталей (Observer)
+
+package "MVC: Model" {
+
+    class Customer {
+        - _inn: str
+        - _name: str
+        - _address: str
+        - _phone: str
+        - _contact_person: str
+        + inn: str
+        + name: str
+        + address: str
+        + phone: str
+        + contact_person: str
+        + to_full_string(): str
+        + to_short_string(): str
+    }
+
+    class CustomerShort {
+        - _customer: Customer
+        + inn: str
+        + name: str
+    }
+
+    class CustomerRepBase {
+        + filepath: str
+        # _customers: List<Customer>
+        + load_all(): List<Customer>
+        + save_all(): None
+        + get_by_id(inn: str): Customer
+        + get_k_n_short_list(k: int, n: int): List<CustomerShort>
+        + add(customer: Customer): None
+        + replace(inn: str, new_customer: Customer): None
+        + delete(inn: str): None
+        + get_count(): int
+    }
+
+    class CustomerRepDecorator {
+        # _wrapped: CustomerRepBase
+    }
+
+    class ObservableCustomerRep {
+        - _observers: List<Observer>
+        + attach(observer: Observer): None
+        + detach(observer: Observer): None
+        + notify(event: RepositoryEvent): None
+        + add(customer: Customer): None
+        + replace(inn: str, new_customer: Customer): None
+        + delete(inn: str): None
+    }
+
+    class MainPageModel {
+        - _repository: ObservableCustomerRep
+        - _short_list: List<CustomerShort>
+        - _total: int
+        - _version: int
+        + update(event: RepositoryEvent): None
+        + refresh(): None
+        + short_list: List<CustomerShort>
+        + total: int
+    }
+
+    class DetailPageModel {
+        - _repository: ObservableCustomerRep
+        - _inn: str
+        - _customer: Customer
+        + update(event: RepositoryEvent): None
+        + customer: Customer
+        + close(): None
+    }
+}
+
+package "Паттерн Наблюдатель" {
+
+    class Observer <<interface>> {
+        + update(event: RepositoryEvent): None
+    }
+
+    class Subject {
+        # _observers: List<Observer>
+        + attach(observer: Observer): None
+        + detach(observer: Observer): None
+        + notify(event: RepositoryEvent): None
+    }
+
+    class RepositoryEvent <<dataclass>> {
+        + action: str
+        + inn: str
+    }
+}
+
+package "MVC: View" {
+
+    class HtmlWindow {
+        + title: str
+        + render(): str
+        + render_body(): str
+    }
+
+    class MainWindow {
+        + render_body(): str
+    }
+
+    class DetailWindow {
+        + render_body(): str
+    }
+
+    class NotFoundWindow {
+        + render_body(): str
+    }
+}
+
+package "MVC: Controller" {
+
+    class Controller {
+        + handle(request: Request): Response
+    }
+
+    class MainController {
+        - _model: MainPageModel
+        + handle(request: Request): Response
+    }
+
+    class DetailController {
+        - _repository: ObservableCustomerRep
+        - _models: dict
+        + handle(request: Request): Response
+    }
+}
+
+package "Каркас web (без фреймворка)" {
+
+    class Request <<dataclass>> {
+        + method: str
+        + path: str
+        + query: dict
+        + form: dict
+        + query_value(name: str): str
+        + form_value(name: str): str
+    }
+
+    class Response <<dataclass>> {
+        + status: int
+        + content_type: str
+        + body: str
+        + headers: dict
+        + {static} html(body: str, status: int): Response
+        + {static} redirect(location: str): Response
+    }
+
+    class Router {
+        - _routes: dict
+        + register(method: str, path: str, controller: Controller): None
+        + dispatch(request: Request): Response
+    }
+
+    class RequestHandler {
+        + router: Router
+        + do_GET(): None
+        + do_POST(): None
+        - _build_request(): Request
+    }
+
+    class Application {
+        + repository: ObservableCustomerRep
+        + main_model: MainPageModel
+        + router: Router
+        + run(): None
+    }
+}
+
+' --- Связи ---
+CustomerShort o--> Customer : адаптирует
+CustomerRepBase <|-- CustomerRepDecorator
+CustomerRepDecorator <|-- ObservableCustomerRep
+Subject <|-- ObservableCustomerRep
+Observer <|-- MainPageModel
+Observer <|-- DetailPageModel
+Subject o--> Observer : _observers
+ObservableCustomerRep ..> RepositoryEvent : создаёт
+Observer ..> RepositoryEvent : получает
+
+MainPageModel --> ObservableCustomerRep : читает
+DetailPageModel --> ObservableCustomerRep : читает и слушает
+DetailController --> ObservableCustomerRep
+DetailController --> DetailPageModel : создаёт / хранит
+MainController --> MainPageModel
+
+HtmlWindow <|-- MainWindow
+HtmlWindow <|-- DetailWindow
+HtmlWindow <|-- NotFoundWindow
+Controller <|-- MainController
+Controller <|-- DetailController
+MainController --> MainWindow : создаёт
+DetailController --> DetailWindow : создаёт
+
+Router o--> Controller : _routes
+Router ..> Request
+Router ..> Response
+RequestHandler --> Router : dispatch
+Application --> Router : собирает
+Application --> ObservableCustomerRep : создаёт
+Application --> MainPageModel : создаёт
+
+@enduml

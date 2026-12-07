@@ -1,0 +1,29 @@
+@startuml
+' ЛР3, пункт 1: последовательность открытия вкладки с подробной информацией.
+autonumber
+actor "Пользователь" as User
+participant "Браузер" as Browser
+participant "RequestHandler\n(web_server)" as Handler
+participant "Router" as Router
+participant "DetailController" as Ctrl
+participant "DetailPageModel\n(Observer)" as Model
+participant "ObservableCustomerRep\n(Subject)" as Repo
+participant "DetailWindow\n(View)" as View
+
+User -> Browser : клик «подробнее» (inn)
+Browser -> Handler : GET /customer?inn=...
+Handler -> Router : dispatch(request)
+Router -> Ctrl : handle(request)
+Ctrl -> Model : new DetailPageModel(repo, inn)
+Model -> Repo : get_by_id(inn)
+Repo --> Model : customer
+Model -> Repo : attach(self)
+Ctrl -> View : new DetailWindow(customer)
+Ctrl -> View : render()
+View --> Ctrl : HTML
+Ctrl --> Router : Response 200
+Router --> Handler : Response
+Handler --> Browser : HTML
+Browser --> User : вкладка с полной информацией
+
+@enduml
