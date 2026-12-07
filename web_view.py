@@ -61,6 +61,7 @@ class MainWindow(HtmlWindow):
         return (
             "    <h1>Покупатели</h1>\n"
             f"    <p>Всего записей: {self._total}</p>\n"
+            '    <p><a href="/add">+ Добавить покупателя</a></p>\n'
             "    <table>\n"
             "        <tr><th>ИНН</th><th>Наименование</th><th></th></tr>\n"
             f"{rows}\n"
@@ -101,4 +102,40 @@ class NotFoundWindow(HtmlWindow):
         return (
             "    <h1>404 &mdash; не найдено</h1>\n"
             '    <p><a href="/">&larr; на главную</a></p>'
+        )
+
+
+class AddWindow(HtmlWindow):
+    """Окно добавления покупателя (новая вкладка)."""
+
+    title = "Добавление покупателя"
+
+    def __init__(self, values: dict = None, errors: list = None):
+        self._values = values or {}
+        self._errors = errors or []
+
+    def render_body(self) -> str:
+        errors = "\n".join(
+            f'    <p class="error">{html.escape(error)}</p>'
+            for error in self._errors
+        )
+        return (
+            "    <h1>Добавление покупателя</h1>\n"
+            f"{errors}\n"
+            '    <form method="post" action="/add">\n'
+            f'{self._field("Наименование", "name", "text")}\n'
+            f'{self._field("Адрес", "address", "text")}\n'
+            f'{self._field("Телефон", "phone", "text")}\n'
+            f'{self._field("Контактное лицо", "contact_person", "text")}\n'
+            '        <p><button type="submit">Сохранить</button> '
+            '<a href="/">Отмена</a></p>\n'
+            "    </form>\n"
+            "    <p>ИНН будет сформирован автоматически.</p>"
+        )
+
+    def _field(self, label: str, name: str, input_type: str) -> str:
+        value = html.escape(self._values.get(name, ""))
+        return (
+            f"        <p>{label}:<br>"
+            f'<input type="{input_type}" name="{name}" value="{value}"></p>'
         )

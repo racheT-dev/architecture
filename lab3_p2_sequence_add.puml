@@ -1,0 +1,45 @@
+@startuml
+' ЛР3, пункт 2: добавление записи в новом окне, MVC + валидация.
+autonumber
+actor "Пользователь" as User
+participant "Браузер" as Browser
+participant "RequestHandler" as Handler
+participant "Router" as Router
+participant "AddController" as Ctrl
+participant "Customer\n(валидация)" as Customer
+participant "AddWindow\n(View)" as View
+participant "ObservableCustomerRep\n(Subject)" as Repo
+participant "MainPageModel\n(Observer)" as MainModel
+
+User -> Browser : нажать «Добавить покупателя»
+Browser -> Handler : GET /add
+Handler -> Router : dispatch(request)
+Router -> Ctrl : handle(request)
+Ctrl -> View : new AddWindow() (пустые поля)
+Ctrl -> View : render()
+View --> Ctrl : HTML формы
+Ctrl --> Browser : Response 200
+
+User -> Browser : заполнить поля и «Сохранить»
+Browser -> Handler : POST /add (данные формы)
+Handler -> Router : dispatch(request)
+Router -> Ctrl : handle(request)
+Ctrl -> Ctrl : collect_customer_errors(values)
+
+alt данные не прошли валидацию
+    Ctrl -> View : new AddWindow(values, errors)
+    Ctrl -> View : render()
+    View --> Ctrl : HTML с ошибками
+    Ctrl --> Browser : Response 200 (форма с ошибками)
+else данные корректны
+    Ctrl -> Customer : new Customer(data)
+    Ctrl -> Repo : add(customer)
+    Repo -> Repo : add(customer) (делегирование в файловый репозиторий)
+    Repo -> MainModel : notify(RepositoryEvent("added"))
+    MainModel -> MainModel : refresh()
+    Ctrl --> Browser : Response 303 Redirect /
+    Browser -> Handler : GET /
+    Handler --> Browser : главная страница с новой записью
+end
+
+@enduml

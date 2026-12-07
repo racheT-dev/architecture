@@ -7,7 +7,12 @@ from urllib.parse import parse_qs, urlsplit
 from customer_rep_base import CustomerRepBase
 from observable_repository import ObservableCustomerRep
 from page_model import MainPageModel
-from web_controller import Controller, DetailController, MainController
+from web_controller import (
+    AddController,
+    Controller,
+    DetailController,
+    MainController,
+)
 from web_http import Request, Response
 from web_view import NotFoundWindow
 
@@ -91,6 +96,9 @@ class Application:
         router = Router()
         router.register("GET", "/", MainController(self.main_model))
         router.register("GET", "/customer", DetailController(self.repository))
+        add_controller = AddController(self.repository)
+        router.register("GET", "/add", add_controller)
+        router.register("POST", "/add", add_controller)
         self.router = router
 
     def create_server(self) -> HTTPServer:
