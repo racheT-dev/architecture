@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 from customer_rep_base import CustomerRepBase
 from customer_rep_db import CustomerRepDB
 from customer import Customer
@@ -38,7 +38,12 @@ class CustomerRepDbAdapter(CustomerRepBase):
             for r in rows
         ]
 
-    def _save_data(self, data: List[dict]) -> None:
+    def _save_data(
+        self,
+        data: List[dict],
+        target_format: Optional[str] = None,
+        target_filepath: Optional[str] = None,
+    ) -> None:
         """Адаптируем сохранение: массовая перезапись таблицы (для совместимости с save_all)."""
         cursor = self._adaptee.cursor
         conn = self._adaptee.conn
@@ -58,6 +63,13 @@ class CustomerRepDbAdapter(CustomerRepBase):
 
     # --- Переопределение методов для прямой работы с БД (оптимизация) ---
     # Чтобы не гонять всю таблицу туда-сюда, делегируем основные операции напрямую в БД.
+
+    def execute_query(self, sql: str, params: tuple = ()) -> list:
+        """Выполнить SELECT-запрос к БД и вернуть все строки результата."""
+        if not self._adaptee.cursor:
+            return []
+        self._adaptee.cursor.execute(sql, params)
+        return self._adaptee.cursor.fetchall()
 
     def get_by_id(self, inn: str) -> Customer:
         return self._adaptee.get_by_id(inn)
