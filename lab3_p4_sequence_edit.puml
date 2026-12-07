@@ -1,0 +1,47 @@
+@startuml
+' ЛР3, пункт 4: последовательность редактирования после рефакторинга.
+autonumber
+actor "Пользователь" as User
+participant "Браузер" as Browser
+participant "RequestHandler" as Handler
+participant "Router" as Router
+participant "EditFormController" as Ctrl
+participant "CustomerFormWindow\n(единое окно)" as View
+participant "ObservableCustomerRep\n(Subject)" as Repo
+participant "MainPageModel\n(Observer)" as MainModel
+
+User -> Browser : «редактировать» (inn)
+Browser -> Handler : GET /edit?inn=...
+Handler -> Router : dispatch(request)
+Router -> Ctrl : handle(request)
+note over Ctrl : handle() унаследован от FormController
+Ctrl -> Ctrl : get_inn(request)
+Ctrl -> Ctrl : load_values(inn)
+Ctrl -> Repo : get_by_id(inn)
+Repo --> Ctrl : customer
+Ctrl -> View : new CustomerFormWindow(title, action, values, inn)
+Ctrl -> View : render()
+View --> Ctrl : HTML заполненной формы
+Ctrl --> Browser : Response 200
+
+User -> Browser : изменить поля, «Сохранить»
+Browser -> Handler : POST /edit (inn + поля)
+Handler -> Router : dispatch(request)
+Router -> Ctrl : handle(request)
+Ctrl -> Ctrl : collect_customer_errors(values)
+
+alt данные не прошли валидацию
+    Ctrl -> View : new CustomerFormWindow(values, errors, inn)
+    Ctrl --> Browser : форма с ошибками (200)
+else данные корректны
+    Ctrl -> Ctrl : save(inn, values)
+    note over Ctrl : save() переопределён в EditFormController
+    Ctrl -> Repo : replace(inn, Customer(values))
+    Repo -> MainModel : notify(RepositoryEvent("replaced"))
+    MainModel -> MainModel : refresh()
+    Ctrl --> Browser : Response 303 Redirect /
+    Browser -> Handler : GET /
+    Handler --> Browser : главная страница с обновлённой записью
+end
+
+@enduml

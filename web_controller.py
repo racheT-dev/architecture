@@ -5,9 +5,8 @@ from observable_repository import ObservableCustomerRep
 from page_model import DetailPageModel, MainPageModel
 from web_http import Request, Response
 from web_view import (
-    AddWindow,
+    CustomerFormWindow,
     DetailWindow,
-    EditWindow,
     MainWindow,
     NotFoundWindow,
 )
@@ -75,51 +74,96 @@ class DetailController(Controller):
         return Response.html(DetailWindow(model.customer).render())
 
 
-class AddController(Controller):
-    """Окно добавления: показывает форму и сохраняет новую запись."""
+class FormController(Controller):
+    """
+    Базовый контроллер окна формы (пункт 4).
+    Общий сценарий обработки, различия режимов - в наследниках.
+    """
+
+    title = "Форма покупателя"
+    action = "/"
 
     def __init__(self, repository: ObservableCustomerRep):
         self._repository = repository
 
     def handle(self, request: Request) -> Response:
-        values = {}
-        errors = []
+        inn = self.get_inn(request)
+
         if request.method == "POST":
-            values = request.form_dict()
-            errors = collect_customer_errors(values)
-            if not errors:
-                data = dict(values, inn=GENERATED_INN_PLACEHOLDER)
-                self._repository.add(Customer(data))
-                return Response.redirect("/")
-        return Response.html(AddWindow(values, errors).render())
-
-
-class EditController(Controller):
-    """Окно редактирования: показывает заполненную форму и сохраняет изменения."""
-
-    def __init__(self, repository: ObservableCustomerRep):
-        self._repository = repository
-
-    def handle(self, request: Request) -> Response:
-        if request.method == "POST":
-            inn = request.form_value("inn")
             values = request.form_dict()
             errors = collect_customer_errors(values)
             if not errors:
                 try:
-                    self._repository.replace(inn, Customer(values))
+                    self.save(inn, values)
                     return Response.redirect("/")
                 except ValueError as error:
                     errors.append(str(error))
-            return Response.html(EditWindow(inn, values, errors).render())
+            return self.render(inn, values, errors)
 
-        inn = request.query_value("inn")
+        values = self.load_values(inn)
+        if values is None:
+            return Response.html(NotFoundWindow().render(), status=404)
+        return self.render(inn, values)
+
+    def render(self, inn: str, values: dict, errors: list = None) -> Response:
+        """Отрисовать единое окно формы с данными текущего режима."""
+        view = CustomerFormWindow(
+            title=self.title,
+            action=self.action,
+            values=values,
+            errors=errors or [],
+            inn=inn or None,
+        )
+        return Response.html(view.render())
+
+    # --- Шаги, различающиеся в наследниках ---
+
+    def get_inn(self, request: Request) -> str:
+        raise NotImplementedError
+
+    def load_values(self, inn: str) -> dict:
+        raise NotImplementedError
+
+    def save(self, inn: str, values: dict) -> None:
+        raise NotImplementedError
+
+
+class AddFormController(FormController):
+    """Режим добавления: пустая форма, ИНН формирует репозиторий."""
+
+    title = "Добавление покупателя"
+    action = "/add"
+
+    def get_inn(self, request: Request) -> str:
+        return ""
+
+    def load_values(self, inn: str) -> dict:
+        return {}
+
+    def save(self, inn: str, values: dict) -> None:
+        data = dict(values, inn=GENERATED_INN_PLACEHOLDER)
+        self._repository.add(Customer(data))
+
+
+class EditFormController(FormController):
+    """Режим редактирования: форма заполнена данными из репозитория."""
+
+    title = "Редактирование покупателя"
+    action = "/edit"
+
+    def get_inn(self, request: Request) -> str:
+        if request.method == "POST":
+            return request.form_value("inn")
+        return request.query_value("inn")
+
+    def load_values(self, inn: str) -> dict:
         customer = self._repository.get_by_id(inn)
         if customer is None:
-            return Response.html(NotFoundWindow().render(), status=404)
-
-        values = {
+            return None
+        return {
             field_name: getattr(customer, field_name)
             for field_name in FIELD_VALIDATORS
         }
-        return Response.html(EditWindow(inn, values).render())
+
+    def save(self, inn: str, values: dict) -> None:
+        self._repository.replace(inn, Customer(values))

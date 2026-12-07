@@ -8,10 +8,10 @@ from customer_rep_base import CustomerRepBase
 from observable_repository import ObservableCustomerRep
 from page_model import MainPageModel
 from web_controller import (
-    AddController,
+    AddFormController,
     Controller,
     DetailController,
-    EditController,
+    EditFormController,
     MainController,
 )
 from web_http import Request, Response
@@ -97,10 +97,10 @@ class Application:
         router = Router()
         router.register("GET", "/", MainController(self.main_model))
         router.register("GET", "/customer", DetailController(self.repository))
-        add_controller = AddController(self.repository)
+        add_controller = AddFormController(self.repository)
         router.register("GET", "/add", add_controller)
         router.register("POST", "/add", add_controller)
-        edit_controller = EditController(self.repository)
+        edit_controller = EditFormController(self.repository)
         router.register("GET", "/edit", edit_controller)
         router.register("POST", "/edit", edit_controller)
         self.router = router

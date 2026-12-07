@@ -108,76 +108,61 @@ class NotFoundWindow(HtmlWindow):
         )
 
 
-class AddWindow(HtmlWindow):
-    """Окно добавления покупателя (новая вкладка)."""
+class CustomerFormWindow(HtmlWindow):
+    """
+    Единое окно формы покупателя (пункт 4).
+    Отображение зависит только от переданных данных:
+    пустые значения - добавление, заполненные - редактирование.
+    """
 
-    title = "Добавление покупателя"
-
-    def __init__(self, values: dict = None, errors: list = None):
+    def __init__(
+        self,
+        title: str,
+        action: str,
+        values: dict = None,
+        errors: list = None,
+        inn: str = None,
+    ):
+        self.title = title
+        self._action = action
         self._values = values or {}
         self._errors = errors or []
+        self._inn = inn
 
     def render_body(self) -> str:
         errors = "\n".join(
             f'    <p class="error">{html.escape(error)}</p>'
             for error in self._errors
         )
+        note = "" if self._inn else "    <p>ИНН будет сформирован автоматически.</p>\n"
         return (
-            "    <h1>Добавление покупателя</h1>\n"
+            f"    <h1>{html.escape(self.title)}</h1>\n"
             f"{errors}\n"
-            '    <form method="post" action="/add">\n'
-            f'{self._field("Наименование", "name", "text")}\n'
-            f'{self._field("Адрес", "address", "text")}\n'
-            f'{self._field("Телефон", "phone", "text")}\n'
-            f'{self._field("Контактное лицо", "contact_person", "text")}\n'
+            f'    <form method="post" action="{html.escape(self._action)}">\n'
+            f"{self._render_inn()}"
+            f'{self._field("Наименование", "name")}\n'
+            f'{self._field("Адрес", "address")}\n'
+            f'{self._field("Телефон", "phone")}\n'
+            f'{self._field("Контактное лицо", "contact_person")}\n'
             '        <p><button type="submit">Сохранить</button> '
             '<a href="/">Отмена</a></p>\n'
             "    </form>\n"
-            "    <p>ИНН будет сформирован автоматически.</p>"
+            f"{note}"
         )
 
-    def _field(self, label: str, name: str, input_type: str) -> str:
-        value = html.escape(self._values.get(name, ""))
+    def _render_inn(self) -> str:
+        if not self._inn:
+            return ""
         return (
-            f"        <p>{label}:<br>"
-            f'<input type="{input_type}" name="{name}" value="{value}"></p>'
-        )
-
-
-class EditWindow(HtmlWindow):
-    """Окно редактирования покупателя (новая вкладка, поля заполнены)."""
-
-    title = "Редактирование покупателя"
-
-    def __init__(self, inn: str, values: dict = None, errors: list = None):
-        self._inn = inn
-        self._values = values or {}
-        self._errors = errors or []
-
-    def render_body(self) -> str:
-        errors = "\n".join(
-            f'    <p class="error">{html.escape(error)}</p>'
-            for error in self._errors
-        )
-        return (
-            "    <h1>Редактирование покупателя</h1>\n"
-            f"{errors}\n"
-            '    <form method="post" action="/edit">\n'
-            f'        <input type="hidden" name="inn" value="{html.escape(self._inn)}">\n'
+            "        <input type=\"hidden\" name=\"inn\" "
+            f'value="{html.escape(self._inn)}">\n'
             "        <p>ИНН:<br>"
             f'<input type="text" value="{html.escape(self._inn)}" readonly></p>\n'
-            f'{self._field("Наименование", "name", "text")}\n'
-            f'{self._field("Адрес", "address", "text")}\n'
-            f'{self._field("Телефон", "phone", "text")}\n'
-            f'{self._field("Контактное лицо", "contact_person", "text")}\n'
-            '        <p><button type="submit">Сохранить</button> '
-            '<a href="/">Отмена</a></p>\n'
-            "    </form>"
         )
 
-    def _field(self, label: str, name: str, input_type: str) -> str:
+    def _field(self, label: str, name: str) -> str:
         value = html.escape(self._values.get(name, ""))
         return (
             f"        <p>{label}:<br>"
-            f'<input type="{input_type}" name="{name}" value="{value}"></p>'
+            f'<input type="text" name="{name}" value="{value}"></p>'
         )
