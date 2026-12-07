@@ -1,0 +1,198 @@
+@startuml
+' Диаграмма классов ЛР1-ЛР2, сущность "Покупатель".
+' Использованные паттерны: Factory, Adapter, Singleton, Decorator.
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+hide circle
+hide empty members
+
+title Диаграмма классов: покупатели (ЛР1-ЛР2)
+
+package "Предметная область" {
+
+    class Customer {
+        - _inn: str
+        - _name: str
+        - _address: str
+        - _phone: str
+        - _contact_person: str
+        + __init__(data)
+        + {static} from_dict(data: dict): Customer
+        + inn: str
+        + name: str
+        + address: str
+        + phone: str
+        + contact_person: str
+        + to_full_string(): str
+        + to_short_string(): str
+    }
+
+    class CustomerValidator <<utility>> {
+        - {static} _validate_string(value, field_name, min_len, max_len): str
+        + {static} validate_inn(inn: str): str
+        + {static} validate_name(name: str): str
+        + {static} validate_address(address: str): str
+        + {static} validate_phone(phone: str): str
+        + {static} validate_contact_person(contact_person: str): str
+    }
+
+    class CustomerFactory <<factory>> {
+        + {static} parse(data): dict
+        - {static} _from_json(json_str: str): dict
+        - {static} _from_csv(csv_str: str): dict
+        - {static} _from_string(str_repr: str): dict
+    }
+
+    class CustomerShort {
+        - _customer: Customer
+        + inn: str
+        + name: str
+        + to_full_string(): str
+        + to_short_string(): str
+    }
+}
+
+package "Репозитории" {
+
+    class CustomerRepBase {
+        + filepath: str
+        # _format: str
+        # _customers: List<Customer>
+        + __init__(filepath: str)
+        + load_all(): List<Customer>
+        + save_all(target_format: str = None, target_filepath: str = None): None
+        + get_by_id(inn: str): Customer
+        + get_k_n_short_list(k: int, n: int): List<CustomerShort>
+        + sort_by_field(field_name: str): None
+        + add(customer: Customer): None
+        + replace(inn: str, new_customer: Customer): None
+        + delete(inn: str): None
+        + get_count(): int
+        # _load_data(): List<dict>
+        # _save_data(data, target_format: str = None, target_filepath: str = None): None
+        # _generate_new_inn(): str
+    }
+
+    class CustomerRepJson {
+        + __init__(filepath: str = "customers.json")
+    }
+
+    class CustomerRepYaml {
+        + __init__(filepath: str = "customers.yaml")
+    }
+
+    class CustomerRepDbAdapter {
+        - _adaptee: CustomerRepDB
+        + _load_data(): List<dict>
+        + _save_data(data, target_format: str = None, target_filepath: str = None): None
+        + execute_query(sql: str, params: tuple = ()): list
+        + get_by_id(inn: str): Customer
+        + get_k_n_short_list(k: int, n: int): List<CustomerShort>
+        + add(customer: Customer): None
+        + replace(inn: str, new_customer: Customer): None
+        + delete(inn: str): None
+        + get_count(): int
+    }
+
+    class CustomerRepDecorator {
+        # _wrapped: CustomerRepBase
+        + wrapped: CustomerRepBase
+        + load_all(): List<Customer>
+        + save_all(target_format: str = None, target_filepath: str = None): None
+        + get_by_id(inn: str): Customer
+        + sort_by_field(field_name: str): None
+        + add(customer: Customer): None
+        + replace(inn: str, new_customer: Customer): None
+        + delete(inn: str): None
+        + get_k_n_short_list(k: int, n: int, filter_by: dict = None, sort_by: str = None, descending: bool = False): List<CustomerShort>
+        + get_count(filter_by: dict = None): int
+        # {abstract} _get_filtered_short_list(k, n, filter_by, sort_by, descending): List<CustomerShort>
+        # {abstract} _get_filtered_count(filter_by: dict): int
+    }
+
+    class CustomerRepFileQueryDecorator {
+        - _get_filtered_customers(filter_by: dict): List<Customer>
+        # _get_filtered_short_list(k, n, filter_by, sort_by, descending): List<CustomerShort>
+        # _get_filtered_count(filter_by: dict): int
+    }
+
+    class CustomerRepDbQueryDecorator {
+        + __init__(wrapped: CustomerRepBase)
+        # _get_filtered_short_list(k, n, filter_by, sort_by, descending): List<CustomerShort>
+        # _get_filtered_count(filter_by: dict): int
+        - {static} _row_to_customer(row: Sequence): Customer
+    }
+
+    class CustomerRepDB {
+        + db_manager: DatabaseManager
+        + conn
+        + cursor
+        + __init__()
+        + get_by_id(inn: str): Customer
+        + get_k_n_short_list(k: int, n: int): List<CustomerShort>
+        + add(customer: Customer): None
+        + replace(inn: str, new_customer: Customer): None
+        + delete(inn: str): None
+        + get_count(): int
+        # _generate_new_inn(): str
+    }
+
+    class DatabaseManager <<singleton>> {
+        - {static} _instance: DatabaseManager
+        - {static} _initialized: bool
+        - _connection
+        + {static} __new__(cls): DatabaseManager
+        + __init__(dbname: str = "architecture_lab", user: str = "postgres", password: str = "postpass", host: str = "localhost", port: str = "5432")
+        + get_connection()
+        + close(): None
+    }
+}
+
+package "Параметры запросов" {
+
+    class CustomerQuery <<utility>> {
+        + {static} CUSTOMER_FIELDS: tuple
+        + {static} validate_filter(filter_by: dict): dict
+        + {static} matches(customer: Customer, filter_by: dict): bool
+        + {static} build_where(filter_by: dict): Tuple<str, List>
+        + {static} validate_sort(sort_by: str): str
+        + {static} apply_sort(customers: Iterable<Customer>, sort_by: str = None, descending: bool = False): List<Customer>
+        + {static} build_order(sort_by: str = None, descending: bool = False): str
+    }
+}
+
+' --- Предметная область ---
+Customer ..> CustomerValidator : использует
+Customer ..> CustomerFactory : использует
+CustomerShort o--> Customer : адаптирует
+
+' --- Иерархия репозиториев ---
+CustomerRepBase <|-- CustomerRepJson
+CustomerRepBase <|-- CustomerRepYaml
+CustomerRepBase <|-- CustomerRepDbAdapter
+CustomerRepBase <|-- CustomerRepDecorator
+CustomerRepDecorator <|-- CustomerRepFileQueryDecorator
+CustomerRepDecorator <|-- CustomerRepDbQueryDecorator
+
+CustomerRepDecorator o--> CustomerRepBase : _wrapped
+CustomerRepDbAdapter o--> CustomerRepDB : _adaptee
+CustomerRepDB o--> DatabaseManager : делегирует
+
+CustomerRepBase ..> Customer : агрегирует
+CustomerRepBase ..> CustomerShort : создаёт
+
+CustomerRepFileQueryDecorator ..> CustomerQuery : использует
+CustomerRepDbQueryDecorator ..> CustomerQuery : использует
+
+note right of CustomerRepDecorator
+    Декоратор (пп. 7-8 ЛР2):
+    get_k_n_short_list(k, n, filter_by, sort_by, descending)
+    get_count(filter_by)
+end note
+
+note bottom of CustomerRepDbQueryDecorator
+    Фильтр -> SQL WHERE (параметризованно)
+    Сортировка -> SQL ORDER BY
+end note
+
+@enduml
