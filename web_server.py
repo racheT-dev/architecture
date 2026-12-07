@@ -11,6 +11,7 @@ from web_controller import (
     AddController,
     Controller,
     DetailController,
+    EditController,
     MainController,
 )
 from web_http import Request, Response
@@ -99,6 +100,9 @@ class Application:
         add_controller = AddController(self.repository)
         router.register("GET", "/add", add_controller)
         router.register("POST", "/add", add_controller)
+        edit_controller = EditController(self.repository)
+        router.register("GET", "/edit", edit_controller)
+        router.register("POST", "/edit", edit_controller)
         self.router = router
 
     def create_server(self) -> HTTPServer:

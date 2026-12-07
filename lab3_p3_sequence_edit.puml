@@ -1,0 +1,48 @@
+@startuml
+' ЛР3, пункт 3: последовательность редактирования записи.
+autonumber
+actor "Пользователь" as User
+participant "Браузер" as Browser
+participant "RequestHandler" as Handler
+participant "Router" as Router
+participant "EditController" as Ctrl
+participant "Customer\n(валидация)" as Customer
+participant "EditWindow\n(View)" as View
+participant "ObservableCustomerRep\n(Subject)" as Repo
+participant "MainPageModel\n(Observer)" as MainModel
+participant "DetailPageModel\n(Observer)" as DetailModel
+
+User -> Browser : «редактировать» (inn)
+Browser -> Handler : GET /edit?inn=...
+Handler -> Router : dispatch(request)
+Router -> Ctrl : handle(request)
+Ctrl -> Repo : get_by_id(inn)
+Repo --> Ctrl : customer
+Ctrl -> View : new EditWindow(inn, values)
+Ctrl -> View : render()
+View --> Ctrl : HTML заполненной формы
+Ctrl --> Browser : Response 200
+
+User -> Browser : изменить поля, «Сохранить»
+Browser -> Handler : POST /edit (inn + поля)
+Handler -> Router : dispatch(request)
+Router -> Ctrl : handle(request)
+Ctrl -> Ctrl : collect_customer_errors(values)
+
+alt данные не прошли валидацию
+    Ctrl -> View : new EditWindow(inn, values, errors)
+    Ctrl --> Browser : форма с ошибками (200)
+else данные корректны
+    Ctrl -> Customer : new Customer(values) (валидация)
+    Ctrl -> Repo : replace(inn, customer)
+    Repo -> Repo : replace() (делегирование в файловый репозиторий)
+    Repo -> MainModel : notify(RepositoryEvent("replaced"))
+    MainModel -> MainModel : refresh()
+    Repo -> DetailModel : notify(RepositoryEvent("replaced"))
+    DetailModel -> DetailModel : update() (если вкладка открыта)
+    Ctrl --> Browser : Response 303 Redirect /
+    Browser -> Handler : GET /
+    Handler --> Browser : главная страница с обновлённой записью
+end
+
+@enduml

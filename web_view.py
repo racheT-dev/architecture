@@ -52,7 +52,10 @@ class MainWindow(HtmlWindow):
             "        <tr>"
             f"<td>{html.escape(short.inn)}</td>"
             f"<td>{html.escape(short.name)}</td>"
-            f'<td><a href="/customer?inn={html.escape(short.inn)}">подробнее</a></td>'
+            "<td>"
+            f'<a href="/customer?inn={html.escape(short.inn)}">подробнее</a> '
+            f'<a href="/edit?inn={html.escape(short.inn)}">редактировать</a>'
+            "</td>"
             "</tr>"
             for short in self._short_list
         )
@@ -131,6 +134,45 @@ class AddWindow(HtmlWindow):
             '<a href="/">Отмена</a></p>\n'
             "    </form>\n"
             "    <p>ИНН будет сформирован автоматически.</p>"
+        )
+
+    def _field(self, label: str, name: str, input_type: str) -> str:
+        value = html.escape(self._values.get(name, ""))
+        return (
+            f"        <p>{label}:<br>"
+            f'<input type="{input_type}" name="{name}" value="{value}"></p>'
+        )
+
+
+class EditWindow(HtmlWindow):
+    """Окно редактирования покупателя (новая вкладка, поля заполнены)."""
+
+    title = "Редактирование покупателя"
+
+    def __init__(self, inn: str, values: dict = None, errors: list = None):
+        self._inn = inn
+        self._values = values or {}
+        self._errors = errors or []
+
+    def render_body(self) -> str:
+        errors = "\n".join(
+            f'    <p class="error">{html.escape(error)}</p>'
+            for error in self._errors
+        )
+        return (
+            "    <h1>Редактирование покупателя</h1>\n"
+            f"{errors}\n"
+            '    <form method="post" action="/edit">\n'
+            f'        <input type="hidden" name="inn" value="{html.escape(self._inn)}">\n'
+            "        <p>ИНН:<br>"
+            f'<input type="text" value="{html.escape(self._inn)}" readonly></p>\n'
+            f'{self._field("Наименование", "name", "text")}\n'
+            f'{self._field("Адрес", "address", "text")}\n'
+            f'{self._field("Телефон", "phone", "text")}\n'
+            f'{self._field("Контактное лицо", "contact_person", "text")}\n'
+            '        <p><button type="submit">Сохранить</button> '
+            '<a href="/">Отмена</a></p>\n'
+            "    </form>"
         )
 
     def _field(self, label: str, name: str, input_type: str) -> str:
