@@ -1,13 +1,14 @@
 import os
+import json
 import random
-from abc import ABC, abstractmethod
+#from abc import ABC, abstractmethod
 from typing import List, Optional
 from customer import Customer
 from customer_short import CustomerShort
 
-
-class CustomerRepBase(ABC):
-    """Абстрактный базовый класс репозитория (Пункт 3)."""
+#(ABC)
+class CustomerRepBase():
+    """ Базовый класс репозитория (Пункт 3)."""
 
     def __init__(self, filepath: str):
         self.filepath = filepath
@@ -38,13 +39,16 @@ class CustomerRepBase(ABC):
                 data = yaml.safe_load(f)
                 return data if data else []
         
-    def _save_data(self, data: List[dict]) -> None:
-        if self._format == 'json':
-            with open(self.filepath, 'w', encoding='utf-8') as f:
+    def _save_data(self, data: List[dict], target_format: str = None, target_filepath: str = None) -> None:
+        fmt = target_format or self._format
+        path = target_filepath or self.filepath
+        
+        if fmt == 'json':
+            with open(path, 'w', encoding='utf-8') as f:
                 json.dump(data, f, ensure_ascii=False, indent=4)
-        elif self._format == 'yaml':
+        elif fmt == 'yaml':
             import yaml
-            with open(self.filepath, 'w', encoding='utf-8') as f:
+            with open(path, 'w', encoding='utf-8') as f:
                 yaml.dump(data, f, allow_unicode=True, default_flow_style=False)
 
     # --- Общая бизнес-логика (работает только со списком в памяти) ---
@@ -55,19 +59,20 @@ class CustomerRepBase(ABC):
         self._customers = [Customer(item) for item in raw_data] if raw_data else []
         return self._customers
 
-    def save_all(self) -> None:
-        """b. Запись всех значений."""
+    def save_all(self, target_format: str = None, target_filepath: str = None) -> None:
+        """Запись всех значений (с возможностью конвертации на лету)."""
         data = [
             {
-                "inn": c.inn,
-                "name": c.name,
-                "address": c.address,
-                "phone": c.phone,
-                "contact_person": c.contact_person,
-            }
+            "inn": c.inn, 
+             "name": c.name, 
+             "address": c.address, 
+             "phone": c.phone, 
+             "contact_person": c.contact_person
+             }
+
             for c in self._customers
         ]
-        self._save_data(data)
+        self._save_data(data, target_format, target_filepath)
 
     def get_by_id(self, inn: str) -> Optional[Customer]:
         """c. Получить объект по ID."""
@@ -98,7 +103,7 @@ class CustomerRepBase(ABC):
         """f. Добавить объект (сформировать новый ID)."""
         customer.inn = self._generate_new_inn()
         self._customers.append(customer)
-        self.save_all()
+        self.save_all(None)
 
     def replace(self, inn: str, new_customer: Customer) -> None:
         """g. Заменить элемент списка по ID."""
