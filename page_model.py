@@ -21,6 +21,8 @@ class MainPageModel(Observer):
         self._total = 0
         self._version = 0
         self._filter_by = {}
+        self._sort_by = None
+        self._descending = False
         self._repository.attach(self)
         self.refresh()
 
@@ -28,16 +30,27 @@ class MainPageModel(Observer):
         """Реакция на изменение данных в репозитории."""
         self.refresh()
 
-    def apply_query(self, filter_by: Optional[dict] = None) -> None:
-        """Применить фильтр и перечитать данные (пункт 6)."""
+    def apply_query(
+        self,
+        filter_by: Optional[dict] = None,
+        sort_by: Optional[str] = None,
+        descending: bool = False,
+    ) -> None:
+        """Применить фильтр и сортировку, перечитать данные (пункты 6-7)."""
         self._filter_by = filter_by or {}
+        self._sort_by = sort_by
+        self._descending = descending
         self.refresh()
 
     def refresh(self) -> None:
-        """Перечитать данные из репозитория с учётом фильтра."""
+        """Перечитать данные из репозитория с учётом фильтра и сортировки."""
         query = self._filter_by or None
         self._short_list = self._repository.get_k_n_short_list(
-            self._page_size, 0, filter_by=query
+            self._page_size,
+            0,
+            filter_by=query,
+            sort_by=self._sort_by,
+            descending=self._descending,
         )
         self._total = self._repository.get_count(filter_by=query)
         self._version += 1
@@ -53,6 +66,14 @@ class MainPageModel(Observer):
     @property
     def filter_by(self) -> dict:
         return self._filter_by
+
+    @property
+    def sort_by(self) -> Optional[str]:
+        return self._sort_by
+
+    @property
+    def descending(self) -> bool:
+        return self._descending
 
     @property
     def version(self) -> int:

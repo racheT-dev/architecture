@@ -52,27 +52,49 @@ class MainWindow(HtmlWindow):
     }
 
     def __init__(
-        self, short_list: List[CustomerShort], total: int, filter_by: dict = None
+        self,
+        short_list: List[CustomerShort],
+        total: int,
+        filter_by: dict = None,
+        sort_by: str = None,
+        descending: bool = False,
     ):
         self._short_list = short_list
         self._total = total
         self._filter_by = filter_by or {}
+        self._sort_by = sort_by or ""
+        self._descending = descending
 
-    def _render_filter(self) -> str:
-        """Форма фильтрации (пункт 6)."""
+    def _render_query(self) -> str:
+        """Форма фильтрации и сортировки (пункты 6-7)."""
         current_field, current_value = next(iter(self._filter_by.items()), ("", ""))
-        options = "".join(
+        filter_options = "".join(
             f'<option value="{field}"'
             f'{" selected" if field == current_field else ""}>'
             f"{label}</option>"
             for field, label in self.FIELD_LABELS.items()
         )
+        sort_options = '<option value="">(нет)</option>' + "".join(
+            f'<option value="{field}"'
+            f'{" selected" if field == self._sort_by else ""}>'
+            f"{label}</option>"
+            for field, label in self.FIELD_LABELS.items()
+        )
+        asc_selected = "" if self._descending else " selected"
+        desc_selected = " selected" if self._descending else ""
         return (
             '    <form method="get" action="/">\n'
-            f"        <select name=\"filter_field\">{options}</select>\n"
+            "        Фильтр: "
+            f'<select name="filter_field">{filter_options}</select>\n'
             '        <input type="text" name="filter_value" '
             f'value="{html.escape(current_value)}" placeholder="точное значение">\n'
-            '        <button type="submit">Фильтровать</button>\n'
+            "        Сортировка: "
+            f'<select name="sort_field">{sort_options}</select>\n'
+            '        <select name="sort_dir">'
+            f'<option value="asc"{asc_selected}>по возрастанию</option>'
+            f'<option value="desc"{desc_selected}>по убыванию</option>'
+            "</select>\n"
+            '        <button type="submit">Применить</button>\n'
             '        <a href="/">Сбросить</a>\n'
             "    </form>"
         )
@@ -97,7 +119,7 @@ class MainWindow(HtmlWindow):
             rows = '        <tr><td colspan="3">Записей нет</td></tr>'
         return (
             "    <h1>Покупатели</h1>\n"
-            f"{self._render_filter()}\n"
+            f"{self._render_query()}\n"
             f"    <p>Всего записей: {self._total}</p>\n"
             '    <p><a href="/add">+ Добавить покупателя</a></p>\n'
             "    <table>\n"

@@ -56,11 +56,17 @@ class MainController(Controller):
             if filter_field in CUSTOMER_FIELDS and filter_value
             else {}
         )
-        self._model.apply_query(filter_by)
+        sort_field = request.query_value("sort_field")
+        sort_by = sort_field if sort_field in CUSTOMER_FIELDS else None
+        descending = request.query_value("sort_dir") == "desc"
+
+        self._model.apply_query(filter_by, sort_by, descending)
         view = MainWindow(
             short_list=self._model.short_list,
             total=self._model.total,
             filter_by=self._model.filter_by,
+            sort_by=self._model.sort_by,
+            descending=self._model.descending,
         )
         return Response.html(view.render())
 
