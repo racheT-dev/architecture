@@ -54,7 +54,11 @@ class MainWindow(HtmlWindow):
             f"<td>{html.escape(short.name)}</td>"
             "<td>"
             f'<a href="/customer?inn={html.escape(short.inn)}">подробнее</a> '
-            f'<a href="/edit?inn={html.escape(short.inn)}">редактировать</a>'
+            f'<a href="/edit?inn={html.escape(short.inn)}">редактировать</a> '
+            '<form class="inline" method="post" action="/delete">'
+            f'<input type="hidden" name="inn" value="{html.escape(short.inn)}">'
+            '<button type="submit">удалить</button>'
+            "</form>"
             "</td>"
             "</tr>"
             for short in self._short_list

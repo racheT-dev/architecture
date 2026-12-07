@@ -1,0 +1,29 @@
+@startuml
+' ЛР3, пункт 5: последовательность удаления записи.
+autonumber
+actor "Пользователь" as User
+participant "Браузер" as Browser
+participant "RequestHandler" as Handler
+participant "Router" as Router
+participant "DeleteController" as Ctrl
+participant "ObservableCustomerRep\n(Subject)" as Repo
+participant "файловый репозиторий\n(CustomerRepBase)" as FileRepo
+participant "MainPageModel\n(Observer)" as MainModel
+participant "DetailPageModel\n(Observer)" as DetailModel
+
+User -> Browser : «удалить» (inn)
+Browser -> Handler : POST /delete (inn)
+Handler -> Router : dispatch(request)
+Router -> Ctrl : handle(request)
+Ctrl -> Repo : delete(inn)
+Repo -> FileRepo : delete(inn) (делегирование)
+FileRepo -> FileRepo : сохранить файл
+Repo -> MainModel : notify(RepositoryEvent("deleted"))
+MainModel -> MainModel : refresh()
+Repo -> DetailModel : notify(RepositoryEvent("deleted"))
+DetailModel -> DetailModel : update() (customer = None)
+Ctrl --> Browser : Response 303 Redirect /
+Browser -> Handler : GET /
+Handler --> Browser : главная страница без удалённой записи
+
+@enduml

@@ -1,0 +1,155 @@
+@startuml
+' ЛР3, пункт 5: удаление записи.
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+hide circle
+hide empty members
+
+title ЛР3, пункт 5: удаление записи
+
+package "MVC: Model" {
+    class Customer {
+        + inn: str
+        + name: str
+        + address: str
+        + phone: str
+        + contact_person: str
+    }
+    class CustomerShort {
+        + inn: str
+        + name: str
+    }
+    class CustomerRepBase {
+        + get_by_id(inn: str): Customer
+        + get_k_n_short_list(k: int, n: int): List<CustomerShort>
+        + add(customer: Customer): None
+        + replace(inn: str, new_customer: Customer): None
+        + delete(inn: str): None
+        + get_count(): int
+    }
+    class CustomerRepDecorator {
+        # _wrapped: CustomerRepBase
+    }
+    class ObservableCustomerRep {
+        + attach(observer: Observer): None
+        + detach(observer: Observer): None
+        + notify(event: RepositoryEvent): None
+        + add(customer: Customer): None
+        + replace(inn: str, new_customer: Customer): None
+        + delete(inn: str): None
+    }
+    class MainPageModel {
+        + update(event: RepositoryEvent): None
+        + refresh(): None
+    }
+    class DetailPageModel {
+        + update(event: RepositoryEvent): None
+        + close(): None
+    }
+}
+
+package "Паттерн Наблюдатель" {
+    class Observer <<interface>> {
+        + update(event: RepositoryEvent): None
+    }
+    class Subject {
+        # _observers: List<Observer>
+        + attach(observer: Observer): None
+        + detach(observer: Observer): None
+        + notify(event: RepositoryEvent): None
+    }
+    class RepositoryEvent <<dataclass>> {
+        + action: str
+        + inn: str
+    }
+}
+
+package "MVC: View" {
+    class HtmlWindow {
+        + render(): str
+        + render_body(): str
+    }
+    class MainWindow {
+        + render_body(): str
+    }
+    class DetailWindow
+    class NotFoundWindow
+    class CustomerFormWindow {
+        + render_body(): str
+    }
+}
+
+package "MVC: Controller" {
+    class Controller {
+        + handle(request: Request): Response
+    }
+    class MainController
+    class DetailController
+    class FormController {
+        + handle(request: Request): Response
+        # get_inn(request: Request): str
+        # load_values(inn: str): dict
+        # save(inn: str, values: dict): None
+    }
+    class AddFormController
+    class EditFormController
+    class DeleteController {
+        - _repository: ObservableCustomerRep
+        + handle(request: Request): Response
+    }
+    class CustomerFormValidation <<utility>> {
+        + {static} collect_customer_errors(values: dict): list
+    }
+}
+
+package "Каркас web (без фреймворка)" {
+    class Request
+    class Response
+    class Router {
+        + register(method: str, path: str, controller: Controller): None
+        + dispatch(request: Request): Response
+    }
+    class RequestHandler {
+        + router: Router
+        + do_GET(): None
+        + do_POST(): None
+    }
+    class Application {
+        + repository: ObservableCustomerRep
+        + main_model: MainPageModel
+        + router: Router
+        + run(): None
+    }
+}
+
+' --- Связи ---
+CustomerShort o--> Customer : адаптирует
+CustomerRepBase <|-- CustomerRepDecorator
+CustomerRepDecorator <|-- ObservableCustomerRep
+Subject <|-- ObservableCustomerRep
+Observer <|-- MainPageModel
+Observer <|-- DetailPageModel
+Subject o--> Observer : _observers
+
+HtmlWindow <|-- MainWindow
+HtmlWindow <|-- DetailWindow
+HtmlWindow <|-- NotFoundWindow
+HtmlWindow <|-- CustomerFormWindow
+Controller <|-- MainController
+Controller <|-- DetailController
+Controller <|-- FormController
+FormController <|-- AddFormController
+FormController <|-- EditFormController
+Controller <|-- DeleteController
+FormController --> CustomerFormWindow : создаёт
+DeleteController --> ObservableCustomerRep : delete()
+MainController --> MainWindow : создаёт
+DetailController --> DetailWindow : создаёт
+
+Router o--> Controller
+RequestHandler --> Router
+Application --> Router
+Application --> ObservableCustomerRep
+Application --> MainPageModel
+
+@enduml

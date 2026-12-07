@@ -10,6 +10,7 @@ from page_model import MainPageModel
 from web_controller import (
     AddFormController,
     Controller,
+    DeleteController,
     DetailController,
     EditFormController,
     MainController,
@@ -103,6 +104,7 @@ class Application:
         edit_controller = EditFormController(self.repository)
         router.register("GET", "/edit", edit_controller)
         router.register("POST", "/edit", edit_controller)
+        router.register("POST", "/delete", DeleteController(self.repository))
         self.router = router
 
     def create_server(self) -> HTTPServer:

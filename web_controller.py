@@ -167,3 +167,18 @@ class EditFormController(FormController):
 
     def save(self, inn: str, values: dict) -> None:
         self._repository.replace(inn, Customer(values))
+
+
+class DeleteController(Controller):
+    """Удаление записи по ИНН."""
+
+    def __init__(self, repository: ObservableCustomerRep):
+        self._repository = repository
+
+    def handle(self, request: Request) -> Response:
+        inn = request.form_value("inn")
+        try:
+            self._repository.delete(inn)
+        except ValueError:
+            return Response.html(NotFoundWindow().render(), status=404)
+        return Response.redirect("/")
